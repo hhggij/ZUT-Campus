@@ -39,6 +39,7 @@ def build():
              '-target', 'arm64-apple-macos13.0', '-framework', 'AppKit', '-framework', 'QuartzCore', '-framework', 'CryptoKit',
              '-module-cache-path', '/tmp/zut-swift-module-cache'])
     command(['/usr/bin/codesign', '--force', '--sign', '-', payload/'CampusUI'])
+    shutil.copy2(WORKSPACE/'LICENSE', resources/'LICENSE')
     hashes = {name: hashlib.sha256((payload/name).read_bytes()).hexdigest() for name in FILES}
     (resources/'Payload-SHA256.json').write_text(json.dumps(hashes, ensure_ascii=False, indent=2))
     shutil.copy2(SOURCE/'Campus.icns', resources/'Campus.icns')

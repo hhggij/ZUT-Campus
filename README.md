@@ -1,5 +1,7 @@
 # ZUT Campus
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 中原工学院校园网桌面连接工具。连接校园 Wi-Fi 后自动完成认证，也可以在应用窗口或菜单栏手动连接、断开和切换账号。
 
 | 平台 | 进度 | 版本 |
@@ -61,3 +63,7 @@ DMG 输出到项目根目录，临时构建文件位于 dmg-build/。当前构�
 ## 后续计划
 
 Windows 版将放在同一仓库中，逐步实现双配置、连接 / 断开、托盘操作和自动连接。两个平台的安装包将分别发布，进度以仓库和 Releases 为准。
+
+## 许可与参与
+
+本项目采用 [MIT License](LICENSE)，Copyright (c) 2026 hhggij。欢迎在项目主页点 Star，或通过 [Issues](https://github.com/hhggij/ZUT-Campus/issues) 反馈问题、提出建议。应用设置也提供这两个入口，由用户主动打开浏览器，不会自动操作 GitHub 账号。

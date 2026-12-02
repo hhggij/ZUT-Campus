@@ -321,7 +321,7 @@ final class Dashboard: NSObject, NSWindowDelegate, NSMenuDelegate {
         b.isBordered = false
         b.controlSize = .regular
         b.font = .systemFont(ofSize: primary ? 14 : 12, weight: primary ? .semibold : .medium)
-        let symbols = ["connect": "power", "select1": "circle", "select2": "circle", "edit1": "slider.horizontal.3", "edit2": "slider.horizontal.3", "logout": "rectangle.portrait.and.arrow.right", "check": "checkmark.shield", "toggle": "pause.circle", "settings": "gearshape", "logs": "doc.text", "closeSettings": "xmark"]
+        let symbols = ["connect": "power", "select1": "circle", "select2": "circle", "edit1": "slider.horizontal.3", "edit2": "slider.horizontal.3", "logout": "rectangle.portrait.and.arrow.right", "check": "checkmark.shield", "toggle": "pause.circle", "settings": "gearshape", "logs": "doc.text", "star": "star", "improve": "bubble.left.and.bubble.right", "closeSettings": "xmark"]
         b.image = NSImage(systemSymbolName: symbols[action] ?? "wifi", accessibilityDescription: nil)
         b.imagePosition = .imageLeading
         b.imageHugsTitle = true
@@ -474,6 +474,13 @@ final class Dashboard: NSObject, NSWindowDelegate, NSMenuDelegate {
         if requested == "settings" { openSettings(); return }
         if requested == "logs" { openLogs(); return }
         if requested == "notice" { openNotice(); return }
+        if requested == "star" || requested == "improve" {
+            let address = requested == "star" ? "https://github.com/hhggij/ZUT-Campus" : "https://github.com/hhggij/ZUT-Campus/issues"
+            if let url = URL(string: address), !NSWorkspace.shared.open(url) {
+                settingsStatus.stringValue = "无法打开浏览器，请稍后重试"
+            }
+            return
+        }
         if requested == "closeSettings" { closeSettings(); return }
         let selecting = requested == "select1" || requested == "select2"
         let targetProfile = requested == "select2" ? 2 : 1
@@ -623,25 +630,25 @@ final class Dashboard: NSObject, NSWindowDelegate, NSMenuDelegate {
     }
     func openSettings() {
         if let panel = settingsWindow { panel.makeKeyAndOrderFront(nil); return }
-        let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 466),
+        let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 550),
                              styleMask: [.titled], backing: .buffered, defer: false)
         panel.title = "设置"
         panel.isReleasedWhenClosed = false
-        let background = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: 320, height: 466))
+        let background = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: 320, height: 550))
         background.material = .sheet
         background.state = .active
         panel.contentView = background
         let heading = label("设置", 20, .bold)
-        heading.frame = NSRect(x: 22, y: 424, width: 276, height: 28)
+        heading.frame = NSRect(x: 22, y: 508, width: 276, height: 28)
         background.addSubview(heading)
-        _ = button("修改配置1", "edit1", 20, 379, 280, in: background)
-        _ = button("修改配置2", "edit2", 20, 337, 280, in: background)
-        autoButton = button(autoEnabled ? "暂停自动连接" : "恢复自动连接", "toggle", 20, 295, 280, in: background)
+        _ = button("修改配置1", "edit1", 20, 463, 280, in: background)
+        _ = button("修改配置2", "edit2", 20, 421, 280, in: background)
+        autoButton = button(autoEnabled ? "暂停自动连接" : "恢复自动连接", "toggle", 20, 379, 280, in: background)
         autoButton?.image = NSImage(systemSymbolName: autoEnabled ? "pause.circle" : "play.circle", accessibilityDescription: nil)
         let appearanceHeading = label("外观个性化 · 主题色", 12, .semibold)
-        appearanceHeading.frame = NSRect(x: 22, y: 255, width: 276, height: 22)
+        appearanceHeading.frame = NSRect(x: 22, y: 339, width: 276, height: 22)
         background.addSubview(appearanceHeading)
-        let chooser = NSPopUpButton(frame: NSRect(x: 20, y: 216, width: 224, height: 30))
+        let chooser = NSPopUpButton(frame: NSRect(x: 20, y: 300, width: 224, height: 30))
         for choice in ThemeChoice.allCases {
             chooser.addItem(withTitle: choice.title)
             chooser.lastItem?.representedObject = choice.rawValue
@@ -652,7 +659,7 @@ final class Dashboard: NSObject, NSWindowDelegate, NSMenuDelegate {
         chooser.toolTip = "选择预设颜色，或点击右侧色块自定颜色"
         background.addSubview(chooser)
         themePopup = chooser
-        let well = NSColorWell(frame: NSRect(x: 256, y: 217, width: 44, height: 28))
+        let well = NSColorWell(frame: NSRect(x: 256, y: 301, width: 44, height: 28))
         well.colorWellStyle = .minimal
         if #available(macOS 14.0, *) { well.supportsAlpha = false }
         well.isContinuous = true
@@ -664,11 +671,15 @@ final class Dashboard: NSObject, NSWindowDelegate, NSMenuDelegate {
         themeColorWell = well
         appearanceStatus.stringValue = "即时生效，自动保存"
         appearanceStatus.textColor = .secondaryLabelColor
-        appearanceStatus.frame = NSRect(x: 22, y: 187, width: 276, height: 20)
+        appearanceStatus.frame = NSRect(x: 22, y: 271, width: 276, height: 20)
         background.addSubview(appearanceStatus)
-        _ = button("查看日志", "logs", 20, 144, 280, in: background)
-        let notice = button("使用须知与免责声明", "notice", 20, 102, 280, in: background)
+        _ = button("查看日志", "logs", 20, 228, 280, in: background)
+        let notice = button("使用须知与免责声明", "notice", 20, 186, 280, in: background)
         notice.image = NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)
+        let star = button("给作者一颗 ⭐️", "star", 20, 144, 280, in: background)
+        star.toolTip = "打开 GitHub 项目主页，由你选择是否点 Star"
+        let improve = button("参与改进", "improve", 20, 102, 280, in: background)
+        improve.toolTip = "打开 GitHub Issues，反馈问题或提出建议"
         settingsStatus.stringValue = ""
         settingsStatus.textColor = .secondaryLabelColor
         settingsStatus.frame = NSRect(x: 22, y: 52, width: 276, height: 30)
@@ -689,7 +700,7 @@ final class Dashboard: NSObject, NSWindowDelegate, NSMenuDelegate {
         autoButton = nil
         themePopup = nil
         themeColorWell = nil
-        buttons.removeAll { ["edit1", "edit2", "toggle", "logs", "notice", "closeSettings"].contains($0.identifier?.rawValue ?? "") }
+        buttons.removeAll { ["edit1", "edit2", "toggle", "logs", "notice", "star", "improve", "closeSettings"].contains($0.identifier?.rawValue ?? "") }
     }
     func openNotice() {
         do {
