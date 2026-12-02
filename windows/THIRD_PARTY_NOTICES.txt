@@ -1,0 +1,24 @@
+ZUT Campus application source: MIT License, Copyright (c) 2026 hhggij.
+
+The distribution contains third-party components under their own licenses.
+The project's MIT license does not relicense Qt, Python or other dependencies.
+
+Qt / PySide6 / Shiboken6: Qt Company and contributors. LGPL-3.0 / GPL and
+other licenses as specified in each component. Distributed as dynamically
+loaded libraries in the _internal folder; users may replace compatible
+libraries. No restriction on reverse engineering for debugging modifications
+to LGPL-covered libraries is imposed by this application.
+License texts and installed component versions: third_party_licenses/.
+Corresponding Qt for Python source: https://code.qt.io/pyside/pyside-setup.git/
+Qt source: https://code.qt.io/qt/qtbase.git/
+Qt licenses: https://www.qt.io/licensing/open-source-lgpl-obligations
+Use the release tag matching the version in third_party_licenses/versions.json.
+
+Python: Python Software Foundation License; https://www.python.org/psf/license/
+Pillow: HPND and third-party licenses; https://python-pillow.github.io/
+PyInstaller bootloader: GPL with the exception permitting distribution of
+non-GPL applications; https://pyinstaller.org/en/stable/license.html
+
+This application does not modify these third-party libraries. The full
+application source and build instructions are available at:
+https://github.com/hhggij/ZUT-Campus/tree/main/windows

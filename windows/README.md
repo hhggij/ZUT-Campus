@@ -1,13 +1,42 @@
-# Windows 版
+# ZUT Campus Windows 2.0.0
 
-Windows 版计划在本仓库中开发，目前此目录尚未提供正式安装包。
+根据 Mac 2.17 版制作，复用其已经验证的校园认证表单、错误识别和重试规则。
 
-计划支持：
+## 安装与使用
 
-- 双账号配置及本地凭据保护。
-- 手动连接 / 断开；在线切换配置时注销并重连。
-- 系统托盘图标与快捷操作。
-- 加入校园网络后自动认证、登录启动。
-- 使用须知确认和本地同意记录。
+从仓库 Releases 下载 Windows Setup.exe 安装，或解压 Portable.zip 后运行其中的 ZUT-Campus.exe。无需安装 Python。首次启动请阅读使用须知并自主确认，再配置账号、密码和运营商。
 
-Windows 与 macOS 分别构建、测试和发布，不把 macOS 的验证结果当作 Windows 的兼容性保证。
+支持 Windows 10 1809+ / Windows 11 x64，使用系统内置 curl.exe。Windows 11 ARM 可尝试 x64 模拟运行；未构建原生 ARM64 版本。先连接 zut-stu 并取得 10.133.x.x 地址。自动优先选择校园 Wi-Fi，也支持符合相同认证逻辑的实体以太网接口。
+
+## 功能
+
+- 两个账号，密码仅存 Windows 凭据管理器，配置与日志不保存密码。
+- 手动或自动连接，设备占用后再登录一次，密码和运营商错误提示。
+- 离线切换只保存选择；在线切换先注销，再登录所选账号。
+- 主窗口关闭后继续驻留托盘；托盘“退出”会停止本软件的自动连接，不主动注销网络。
+- 暂停、断开后不会因网络切换自行恢复自动连接。
+- 可选登录 Windows 后启动、主题色、日志、联网计时与刷新。
+- 新版 11 条声明、文档与同意记录 SHA-256、本地历史记录。
+- GitHub Star、Issues 和 MIT 开源标注。
+
+普通数据位于 %LOCALAPPDATA%\ZUTCampus，程序默认安装到 %LOCALAPPDATA%\Programs\ZUT Campus。卸载保留账号和个人配置，以免误删。需彻底清除时，可手动删除本应用数据，并在 Windows 凭据管理器删除 ZUTCampus/Windows/v2/profile1 和 profile2。
+
+## 构建
+
+在 Windows x64 安装 Python 3.12 与 Inno Setup 6，然后在 windows 目录执行：
+
+```powershell
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+python build_windows.py
+```
+
+构建会生成安装 EXE、便携 ZIP、SHA256SUMS.txt、EXE 界面检查截图和报告。GitHub Actions 在 Windows runner 上执行相同流程；windows-v* 标签通过后上传到对应 Release。
+
+## 测试与限制
+
+本地可执行不依赖 GUI 的协议、调度、同意记录及统计测试；Windows runner 另执行原生网卡 API、凭据读写和 EXE 界面检查。模拟测试不替代 Windows 校园网实机测试。Mac 中的 Windows 虚拟机可测试界面；真实认证需 Windows 网卡获得校园 IP，NAT 模式通常不符合此条件。
+
+认证请求绑定校园网卡 IP 并直连 1.1.1.1；只向固定认证地址发送表单。HTTP 协议由学校认证系统决定。TUN/VPN 仍可能接管路由，需自行将认证地址设为直连。
+
+本项目代码为 MIT。Qt/PySide6 等组件遵循各自许可证，见 THIRD_PARTY_NOTICES.txt 与 third_party_licenses。当前安装包未做商业代码签名。

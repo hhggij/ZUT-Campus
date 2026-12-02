@@ -7,7 +7,7 @@
 | 平台 | 进度 | 版本 |
 | --- | --- | --- |
 | macOS（Apple Silicon） | 已实现 | 2.17 |
-| Windows | 计划开发 | 暂无正式发布 |
+| Windows（x64） | 已实现 | 2.0.0 |
 
 ## 下载与安装
 
@@ -62,9 +62,9 @@ DMG 输出到项目根目录，临时构建文件位于 dmg-build/。当前构�
 
 完整内容见 [使用须知与免责声明](macos/notice.txt)。遇到问题可提交 Issue，请不要附带学号、密码、原始认证响应或未经脱敏的日志。
 
-## 后续计划
+## Windows 版
 
-Windows 版将放在同一仓库中，逐步实现双配置、连接 / 断开、托盘操作和自动连接。两个平台的安装包将分别发布，进度以仓库和 Releases 为准。
+Windows 2.0.0 基于 Mac 2.17 的认证逻辑，提供双配置、自动连接、托盘、登录启动、主题色、声明与哈希记录。使用系统凭据管理器保存密码，退出托盘会停止 Windows 版自动连接。下载 Windows Release 中的 Setup.exe 或 Portable.zip，详情见 [Windows 说明](windows/README.md)。
 
 ## 许可与参与
 

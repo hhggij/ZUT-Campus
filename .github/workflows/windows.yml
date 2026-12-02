@@ -1,0 +1,52 @@
+name: Build Windows
+on:
+  push:
+    branches: [main]
+    paths: ['windows/**', '.github/workflows/windows.yml', 'macos/Icon.png', 'LICENSE']
+    tags: ['windows-v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          architecture: x64
+          cache: pip
+          cache-dependency-path: windows/requirements.txt
+      - name: Install dependencies
+        run: python -m pip install -r windows/requirements.txt
+      - name: Test Windows protocol and native APIs
+        working-directory: windows
+        run: python -m unittest discover -s tests -v
+      - name: Build installer and verify frozen UI
+        working-directory: windows
+        run: python build_windows.py
+      - name: Upload binaries and smoke-test screenshot
+        uses: actions/upload-artifact@v7
+        with:
+          name: ZUT-Campus-Windows
+          path: windows/release/*
+          if-no-files-found: error
+      - name: Publish Windows release
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/windows-v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'windows-v2.0.0'
+          if ($env:GITHUB_REF -like 'refs/tags/windows-v*') { $tag = $env:GITHUB_REF_NAME }
+          gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "ZUT Campus Windows 2.0.0" --notes-file windows/RELEASE_NOTES.md --draft --latest=false
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          gh release upload $tag windows/release/* --repo $env:GITHUB_REPOSITORY --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false --latest=false
+          exit $LASTEXITCODE
