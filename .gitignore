@@ -1,0 +1,25 @@
+# Build outputs
+.DS_Store
+__pycache__/
+*.pyc
+*.app/
+*.dmg
+*.zip
+dmg-build/
+macos/CampusUI
+*.iconset/
+
+# Local runtime data
+config.json
+preferences-v2.json
+appearance.json
+consent.json
+consent-history/
+state*.json
+metrics*.json
+*.log
+*.out
+*.err
+backup-*/
+.env
+.env.*
