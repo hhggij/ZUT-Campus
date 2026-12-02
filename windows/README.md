@@ -1,5 +1,7 @@
 # ZUT Campus Windows 2.0.5
 
+[返回首页](../README.md) · [下载与校验](../docs/downloads.md) · [常见问题](../docs/faq.md) · [开发指南](../docs/development.md)
+
 根据 Mac 2.17 版制作，复用其已经验证的校园认证表单、错误识别和重试规则。
 
 ## 安装与使用
@@ -23,6 +25,18 @@
 
 普通数据位于 %LOCALAPPDATA%\ZUTCampus，程序默认安装到 %LOCALAPPDATA%\Programs\ZUT Campus。卸载保留账号和个人配置，以免误删。需彻底清除时，可手动删除本应用数据，并在 Windows 凭据管理器删除 ZUTCampus/Windows/v2/profile1 和 profile2。
 
+## 源码导航
+
+| 文件 | 职责 |
+| --- | --- |
+| [app.py](app.py) | 主窗口、托盘、设置与外观 |
+| [campus.py](campus.py)、[campus_metrics.py](campus_metrics.py) | 认证、联网检测与统计 |
+| [win_platform.py](win_platform.py)、[scheduler.py](scheduler.py) | 系统凭据、网卡、文件锁与自动连接调度 |
+| [consent.py](consent.py)、[notice_core.py](notice_core.py)、[notice.txt](notice.txt) | 使用须知及本地同意记录 |
+| [tests/](tests/)、[ui_layout_check.py](ui_layout_check.py) | 协议、原生 API 与布局检查 |
+| [build_windows.py](build_windows.py)、[installer.iss](installer.iss) | EXE、便携 ZIP 和安装包构建 |
+| [local_ui_build.cmd](local_ui_build.cmd) | Windows 本机外观检查与预览构建 |
+
 ## 构建
 
 在 Windows x64 安装 Python 3.12 与 Inno Setup 6，然后在 windows 目录执行：
@@ -33,7 +47,7 @@ python -m unittest discover -s tests -v
 python build_windows.py
 ```
 
-构建会生成安装 EXE、便携 ZIP、SHA256SUMS.txt、EXE 界面检查截图和报告。GitHub Actions 在 Windows runner 上执行相同流程；windows-v* 标签通过后上传到对应 Release。
+构建会生成安装 EXE、便携 ZIP、SHA256SUMS.txt、EXE 界面检查截图和报告，输出到 `windows/release/`。GitHub Actions 在 Windows runner 上执行相同流程；主分支与手动运行只保留构建产物，`windows-v*` 标签通过后上传到对应 Release。
 
 ## 测试与限制
 

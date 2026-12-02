@@ -8,6 +8,14 @@ __pycache__/
 dmg-build/
 macos/CampusUI
 *.iconset/
+.venv/
+windows/build/
+windows/dist/
+windows/release/
+windows/local-test/
+windows/third_party_licenses/
+windows/Campus.ico
+windows/*.spec
 
 # Local runtime data
 config.json

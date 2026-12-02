@@ -1,4 +1,4 @@
-ZUT Campus macOS 2.16
+ZUT Campus macOS 2.17
 
 安装：打开 DMG，将 ZUT Campus 拖入“应用程序”，再打开应用。
 首次使用需要阅读并同意使用须知，然后在同一弹窗中输入账号、密码并选择运营商；配置2可以稍后设置。

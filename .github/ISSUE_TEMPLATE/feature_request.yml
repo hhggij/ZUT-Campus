@@ -1,0 +1,28 @@
+name: 功能建议
+description: 提出新功能或使用体验改进
+title: "[建议] "
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 适用平台
+      options:
+        - macOS 和 Windows
+        - macOS
+        - Windows
+        - 文档或项目维护
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景与遇到的问题
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 希望如何改进
+      description: "描述希望实现的操作和结果，可附参考示意。请勿包含个人信息。"
+    validations:
+      required: true
