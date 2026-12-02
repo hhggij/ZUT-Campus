@@ -29,7 +29,7 @@ class InstallTests(unittest.TestCase):
             self.assertTrue((root/'CampusUI').exists())
             self.assertTrue(auth_agent.exists())
             self.assertTrue(ui_agent.exists())
-            self.assertEqual((root/'app-version').read_text(), '2.15')
+            self.assertEqual((root/'app-version').read_text(), '2.16')
 
     def test_resident_ui_starts_at_login_and_quit_is_not_restarted(self):
         with tempfile.TemporaryDirectory() as temp:

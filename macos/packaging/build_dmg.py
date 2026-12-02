@@ -12,7 +12,7 @@ from dmg_layout import write_layout, read_layout
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parent
 WORKSPACE = SOURCE.parent
-VERSION = '2.15'
+VERSION = '2.16'
 VOLUME = 'ZUT Campus ' + VERSION
 STAGE = WORKSPACE / 'dmg-build' / ('ZUT-Campus-Mac-' + VERSION)
 OUTPUT = WORKSPACE / ('ZUT-Campus-Mac-' + VERSION + '.dmg')

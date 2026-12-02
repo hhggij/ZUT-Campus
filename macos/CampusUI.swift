@@ -799,7 +799,7 @@ if !isPreview {
         if !store.hasAccepted(document) {
             if mode == "tray" { exit(0) }
             let viewer = UsageNoticeUI(document: document, store: store)
-            guard viewer.requestConsent(appVersion: "2.15") else { exit(0) }
+            guard viewer.requestConsent(appVersion: "2.16") else { exit(0) }
         }
     } catch {
         let alert = NSAlert()

@@ -13,7 +13,7 @@ spec.loader.exec_module(layout)
 class PackagingTests(unittest.TestCase):
     def test_window_and_icons_fit_the_background(self):
         with tempfile.TemporaryDirectory() as directory:
-            layout.write_layout(directory, 'ZUT Campus 2.15')
+            layout.write_layout(directory, 'ZUT Campus 2.16')
             records = layout.read_layout(Path(directory)/'.DS_Store')
         options = plistlib.loads(records[('.', 'icvp')])
         window = plistlib.loads(records[('.', 'bwsp')])
@@ -28,7 +28,7 @@ class PackagingTests(unittest.TestCase):
             self.assertTrue(48 < x < 680-48 and 48 < y < 430-70)
 
     def test_alias_contains_portable_paths_and_consistent_lengths(self):
-        alias = layout.alias_record('ZUT Campus 2.15', '/.background/install.png')
+        alias = layout.alias_record('ZUT Campus 2.16', '/.background/install.png')
         self.assertEqual(struct.unpack_from('>HH', alias, 4), (len(alias), 2))
         cursor, tags = 150, {}
         while cursor < len(alias):
@@ -39,12 +39,12 @@ class PackagingTests(unittest.TestCase):
             if kind == -1: break
         self.assertEqual(cursor, len(alias))
         self.assertEqual(tags[18], b'/.background/install.png')
-        self.assertEqual(tags[19], b'/Volumes/ZUT Campus 2.15')
+        self.assertEqual(tags[19], b'/Volumes/ZUT Campus 2.16')
         self.assertEqual(tags[-1], b'')
 
     def test_allocator_allocations_do_not_overlap(self):
         with tempfile.TemporaryDirectory() as directory:
-            layout.write_layout(directory, 'ZUT Campus 2.15')
+            layout.write_layout(directory, 'ZUT Campus 2.16')
             data = (Path(directory)/'.DS_Store').read_bytes()
         root = struct.unpack_from('>I', data, 8)[0]
         addresses = struct.unpack_from('>III', data, root+12)

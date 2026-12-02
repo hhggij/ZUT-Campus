@@ -77,7 +77,7 @@ def install(create_desktop=True):
         with open(contents / 'Info.plist', 'wb') as f:
             plistlib.dump(dict(CFBundleName='ZUT Campus', CFBundleDisplayName='ZUT Campus',
                                CFBundleIdentifier='com.zut.campus.menu', CFBundleExecutable='Campus',
-                               CFBundlePackageType='APPL', CFBundleVersion='2.15',
+                               CFBundlePackageType='APPL', CFBundleVersion='2.16',
                                CFBundleIconFile='Campus.icns', LSUIElement=True), f)
         os.utime(app, None)
     # The resident UI is independent of the authentication watcher. A normal Quit
@@ -99,7 +99,7 @@ def install(create_desktop=True):
             command(['/bin/launchctl', 'bootstrap', DOMAIN, str(UI_AGENT)], check=False)
         raise
     version_file = ROOT / 'app-version'
-    version_file.write_text('2.15')
+    version_file.write_text('2.16')
     os.chmod(version_file, 0o600)
     print('已安装：3秒检查校园网，登录及唤醒后自动工作。')
     print('已保留原有账号和默认配置。' if not create_desktop else '桌面入口：ZUT Campus.app；已保留原有账号和默认配置。')
