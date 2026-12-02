@@ -39,14 +39,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = 'windows-v2.0.0'
+          $version = python -c "from windows.win_platform import VERSION; print(VERSION)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $tag = "windows-v$version"
           if ($env:GITHUB_REF -like 'refs/tags/windows-v*') { $tag = $env:GITHUB_REF_NAME }
           gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "ZUT Campus Windows 2.0.0" --notes-file windows/RELEASE_NOTES.md --draft --latest=false
+            gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "ZUT Campus Windows $version" --notes-file windows/RELEASE_NOTES.md --draft --latest=false
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           gh release upload $tag windows/release/* --repo $env:GITHUB_REPOSITORY --clobber
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false --latest=false
           exit $LASTEXITCODE
+

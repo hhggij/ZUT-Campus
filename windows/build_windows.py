@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
-VERSION = '2.0.0'
+from win_platform import VERSION
 
 
 def run(args, **kwargs):

@@ -1,22 +1,114 @@
 """ZUT Campus for Windows. UI-thread-only widgets; serial background networking."""
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import sys
 import time
 
-from PySide6.QtCore import Qt, QObject, Signal, QRunnable, QThreadPool, QTimer, QUrl
-from PySide6.QtGui import QIcon, QColor, QPainter, QPen, QPixmap, QDesktopServices, QAction
+from PySide6.QtCore import Qt, QObject, Signal, QRunnable, QThreadPool, QTimer, QUrl, QVariantAnimation, QEasingCurve
+from PySide6.QtGui import QIcon, QColor, QPainter, QPen, QPixmap, QDesktopServices, QAction, QRadialGradient, QCursor, QLinearGradient
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QFrame, QDialog, QFormLayout, QLineEdit, QComboBox, QCheckBox, QPlainTextEdit, QMessageBox,
-    QColorDialog, QSystemTrayIcon, QMenu, QDialogButtonBox)
+    QColorDialog, QSystemTrayIcon, QMenu, QDialogButtonBox, QSizePolicy, QScrollArea, QLayout,
+    QStyle, QStyleOptionButton)
 
 import campus
 import consent
 from scheduler import Scheduler
-from win_platform import ROOT, ASSETS, VERSION, REPOSITORY, startup, keychain
+from win_platform import ROOT, ASSETS, VERSION, REPOSITORY, startup, keychain, system_dark_mode, window_backdrop
+
+
+class GlassSurface:
+    """Share native composition and a translucent glow across top-level windows."""
+    def prepare_glass(self):
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.glass_enabled = False
+        self.dark = False
+        self.glow_x, self.glow_y = 0.84, 0.08
+        self.glow_time = time.monotonic()
+        self.glow_timer = QTimer(self)
+        self.glow_timer.setInterval(33)
+        self.glow_timer.timeout.connect(self.follow_pointer)
+
+    def follow_pointer(self):
+        now = time.monotonic()
+        elapsed = min(now - self.glow_time, 0.1)
+        easing = 1 - math.exp(-elapsed / 0.65)
+        self.glow_time = now
+        if self.isMinimized():
+            return
+        cursor = self.mapFromGlobal(QCursor.pos())
+        target_x, target_y = 0.84, 0.08
+        owner = self if isinstance(self, Window) else self.window_owner()
+        if owner and owner.follow_mouse and self.rect().contains(cursor):
+            target_x = cursor.x() / max(1, self.width())
+            target_y = cursor.y() / max(1, self.height())
+        distance_x = target_x - self.glow_x
+        distance_y = target_y - self.glow_y
+        if abs(distance_x) + abs(distance_y) < 0.001:
+            return
+        self.glow_x += distance_x * easing
+        self.glow_y += distance_y * easing
+        self.update()
+
+    def refresh_glass(self, dark):
+        self.dark = dark
+        self.glass_enabled = window_backdrop(int(self.winId()), dark)
+        self.update()
+
+    def showEvent(self, event):
+        owner = self if isinstance(self, Window) else self.window_owner()
+        if owner:
+            self.refresh_glass(owner.dark)
+            self.glow_time = time.monotonic()
+            self.glow_timer.start()
+        super().showEvent(event)
+
+    def hideEvent(self, event):
+        self.glow_timer.stop()
+        super().hideEvent(event)
+
+    def window_owner(self):
+        parent = self.parentWidget()
+        while parent and not isinstance(parent, Window):
+            parent = parent.parentWidget()
+        return parent
+
+    def paintEvent(self, event):
+        owner = self if isinstance(self, Window) else self.window_owner()
+        if owner is None:
+            painter = QPainter(self)
+            painter.fillRect(self.rect(), self.palette().window())
+            painter.end()
+            return
+        accent = QColor(owner.accent)
+        painter = QPainter(self)
+        base = QColor('#101622' if self.dark else '#F4F7FC')
+        base.setAlpha(45 if self.glass_enabled else 255)
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+        painter.fillRect(self.rect(), base)
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
+        glow = QRadialGradient(self.width() * self.glow_x, self.height() * self.glow_y,
+                               max(self.width(), self.height()) * 0.82)
+        accent.setAlpha(82 if self.dark else 62)
+        glow.setColorAt(0, accent)
+        accent.setAlpha(34 if self.dark else 26)
+        glow.setColorAt(0.4, accent)
+        accent.setAlpha(7 if self.dark else 5)
+        glow.setColorAt(0.75, accent)
+        accent.setAlpha(0)
+        glow.setColorAt(1, accent)
+        painter.fillRect(self.rect(), glow)
+        painter.end()
+
+
+class GlassDialog(GlassSurface, QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.prepare_glass()
 
 
 def network_icon(color='#3182F6'):
@@ -51,8 +143,85 @@ class Task(QRunnable):
             self.signals.failed.emit(str(exc) if isinstance(exc, RuntimeError) else '操作暂未完成，请稍后重试')
 
 
+def blend_color(start, end, progress):
+    return QColor.fromRgbF(
+        start.redF() + (end.redF() - start.redF()) * progress,
+        start.greenF() + (end.greenF() - start.greenF()) * progress,
+        start.blueF() + (end.blueF() - start.blueF()) * progress,
+        start.alphaF() + (end.alphaF() - start.alphaF()) * progress)
+
+
+class GlassButton(QPushButton):
+    def __init__(self, title, primary=False):
+        super().__init__(title)
+        self.primary = primary
+        self.hover_progress = 0.0
+        self.keyboard_focus = False
+        self.hover_animation = QVariantAnimation(self)
+        self.hover_animation.setDuration(200)
+        self.hover_animation.setEasingCurve(QEasingCurve.Type.InOutCubic)
+        self.hover_animation.valueChanged.connect(self.set_hover_progress)
+
+    def set_hover_progress(self, value):
+        self.hover_progress = float(value)
+        self.update()
+
+    def animate_hover(self, active):
+        self.hover_animation.stop()
+        self.hover_animation.setStartValue(self.hover_progress)
+        self.hover_animation.setEndValue(1.0 if active else 0.0)
+        self.hover_animation.start()
+
+    def enterEvent(self, event):
+        self.animate_hover(True)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self.animate_hover(self.keyboard_focus and self.hasFocus())
+        super().leaveEvent(event)
+
+    def focusInEvent(self, event):
+        self.keyboard_focus = event.reason() in (
+            Qt.FocusReason.TabFocusReason, Qt.FocusReason.BacktabFocusReason,
+            Qt.FocusReason.ShortcutFocusReason)
+        if self.keyboard_focus:
+            self.animate_hover(True)
+        super().focusInEvent(event)
+
+    def focusOutEvent(self, event):
+        self.keyboard_focus = False
+        self.animate_hover(self.underMouse())
+        super().focusOutEvent(event)
+
+    def paintEvent(self, event):
+        colors = getattr(QApplication.instance(), 'button_colors', None)
+        if colors is None:
+            super().paintEvent(event)
+            return
+        top, bottom, hover, pressed = colors['primary' if self.primary else 'glass']
+        progress = self.hover_progress if self.isEnabled() else 0.0
+        if not self.isEnabled():
+            top, bottom = colors['glass'][:2]
+        top = blend_color(top, hover, progress)
+        bottom = blend_color(bottom, hover, progress)
+        if self.isDown() and self.isEnabled():
+            top = bottom = pressed
+        gradient = QLinearGradient(0, 0, 0, self.height())
+        gradient.setColorAt(0, top)
+        gradient.setColorAt(1, bottom)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(gradient)
+        painter.drawRoundedRect(self.rect(), 10, 10)
+        option = QStyleOptionButton()
+        self.initStyleOption(option)
+        self.style().drawControl(QStyle.ControlElement.CE_PushButtonLabel, option, painter, self)
+        painter.end()
+
+
 def button(title, callback, primary=False):
-    value = QPushButton(title)
+    value = GlassButton(title, primary)
     value.setCursor(Qt.CursorShape.PointingHandCursor)
     value.setMinimumHeight(42)
     if primary:
@@ -61,7 +230,48 @@ def button(title, callback, primary=False):
     return value
 
 
-class NoticeDialog(QDialog):
+class StatusLabel(QLabel):
+    """Reserve the actual font's line height, including Windows fallback glyphs."""
+    def __init__(self, text):
+        super().__init__(text)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setContentsMargins(0, 4, 0, 4)
+
+    def sync_height(self):
+        self.ensurePolished()
+        # The original layout could compress this row below one font line.
+        self.setFixedHeight(max(38, self.fontMetrics().lineSpacing() + 12))
+        self.updateGeometry()
+
+
+def status_presentation(message, online):
+    """Keep connection state stable while explaining progress and failures below."""
+    heading = '已连接' if online else '未连接'
+    default = '网络连接正常' if online else '连接 zut-stu 后，点击连接或等待自动认证'
+    routine = ('未连接校园网', '已连接校园网', '连接成功', '已联网', '未联网', '已连接', '未连接')
+    return heading, default if not message or message in routine else message
+
+
+def scroll_content(parent):
+    """Let small screens scroll instead of squeezing labels or hiding controls."""
+    outer = QVBoxLayout(parent)
+    outer.setContentsMargins(0, 0, 0, 0)
+    scroll = QScrollArea()
+    scroll.setFrameShape(QFrame.Shape.NoFrame)
+    scroll.setWidgetResizable(True)
+    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    content = QWidget()
+    content.setObjectName('pageContent')
+    layout = QVBoxLayout(content)
+    layout.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
+    scroll.setWidget(content)
+    outer.addWidget(scroll)
+    return layout, scroll
+
+
+class NoticeDialog(GlassDialog):
     def __init__(self, parent=None, require=False):
         super().__init__(parent)
         self.setWindowTitle('使用须知与免责声明')
@@ -112,7 +322,7 @@ class NoticeDialog(QDialog):
         self.accept()
 
 
-class ProfileDialog(QDialog):
+class ProfileDialog(GlassDialog):
     def __init__(self, window, index):
         super().__init__(window)
         self.owner, self.index = window, index
@@ -149,14 +359,18 @@ class ProfileDialog(QDialog):
         self.accept()
 
 
-class SettingsDialog(QDialog):
+class SettingsDialog(GlassDialog):
     def __init__(self, owner):
         super().__init__(owner)
         self.owner = owner
         self.setWindowTitle('设置')
         self.setMinimumWidth(370)
-        layout = QVBoxLayout(self)
+        self.setMinimumHeight(360)
+        layout, self.scroll = scroll_content(self)
+        layout.setContentsMargins(20, 18, 20, 18)
         layout.setSpacing(10)
+        screen = QApplication.primaryScreen().availableGeometry()
+        self.resize(390, min(650, screen.height() - 64))
         title = QLabel('设置')
         title.setObjectName('dialogHeading')
         layout.addWidget(title)
@@ -167,9 +381,15 @@ class SettingsDialog(QDialog):
         self.auto.toggled.connect(lambda _: owner.action('toggle'))
         layout.addWidget(self.auto)
         self.login_start = QCheckBox('登录 Windows 后启动')
-        self.login_start.setChecked(startup())
-        self.login_start.toggled.connect(self.set_startup)
+        self.login_start.setEnabled(not owner.preview)
+        if not owner.preview:
+            self.login_start.setChecked(startup())
+            self.login_start.toggled.connect(self.set_startup)
         layout.addWidget(self.login_start)
+        self.pointer_glow = QCheckBox('光晕跟随鼠标')
+        self.pointer_glow.setChecked(owner.follow_mouse)
+        self.pointer_glow.toggled.connect(owner.set_follow_mouse)
+        layout.addWidget(self.pointer_glow)
         layout.addWidget(button('主题色', owner.pick_color))
         layout.addWidget(button('查看日志', owner.show_logs))
         layout.addWidget(button('使用须知与免责声明', lambda: NoticeDialog(self).exec()))
@@ -191,9 +411,10 @@ class SettingsDialog(QDialog):
             QMessageBox.warning(self, '登录启动未修改', '请使用安装版，并确认当前用户有权限修改登录启动项。')
 
 
-class Window(QWidget):
+class Window(GlassSurface, QWidget):
     def __init__(self, preview=False):
         super().__init__()
+        self.prepare_glass()
         self.preview, self.busy, self.quitting = preview, False, False
         self.scheduler = Scheduler()
         self.job = None
@@ -201,16 +422,21 @@ class Window(QWidget):
         self.pool.setMaxThreadCount(1)
         self.setWindowTitle('ZUT Campus' + (' · 界面预览' if preview else ''))
         self.setWindowIcon(network_icon())
-        self.setMinimumSize(380, 440)
-        self.resize(400, 470)
+        self.setMinimumSize(380, 380)
+        screen = QApplication.primaryScreen().availableGeometry()
+        self.resize(400, min(530, screen.height() - 64))
         self.accent = '#3182F6'
+        self.follow_mouse = True
         try:
-            value = json.loads((ROOT / 'appearance.json').read_text(encoding='utf-8')).get('accent', '')
-            if QColor(value).isValid():
-                self.accent = value
+            appearance = json.loads((ROOT / 'appearance.json').read_text(encoding='utf-8'))
+            if isinstance(appearance, dict):
+                value = appearance.get('accent', '')
+                if isinstance(value, str) and QColor(value).isValid():
+                    self.accent = value
+                self.follow_mouse = appearance.get('follow_mouse', True) is not False
         except (OSError, ValueError):
             pass
-        layout = QVBoxLayout(self)
+        layout, self.scroll = scroll_content(self)
         layout.setContentsMargins(24, 22, 24, 20)
         layout.setSpacing(12)
         heading = QHBoxLayout()
@@ -223,22 +449,31 @@ class Window(QWidget):
         self.refresh_button.setToolTip('检查网络并校正联网时长')
         heading.addWidget(self.refresh_button)
         layout.addLayout(heading)
-        subtitle = QLabel('校园网连接助手')
-        subtitle.setObjectName('muted')
-        layout.addWidget(subtitle)
         card = QFrame()
+        self.status_card = card
         card.setObjectName('statusCard')
+        card.setMinimumHeight(148)
+        card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         card_layout = QVBoxLayout(card)
+        card_layout.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
         card_layout.setContentsMargins(20, 20, 20, 20)
-        self.status = QLabel('就绪')
-        self.status.setWordWrap(True)
+        self.status = StatusLabel('未连接')
         self.status.setObjectName('status')
+        self.status_light = QLabel()
+        self.status_light.setFixedSize(12, 12)
+        self.status_light.setObjectName('statusLight')
+        status_row = QHBoxLayout()
+        status_row.setSpacing(10)
+        status_row.addWidget(self.status_light)
+        status_row.addWidget(self.status, 1)
         self.detail = QLabel('连接 zut-stu 后，即可自动认证')
         self.detail.setWordWrap(True)
         self.detail.setObjectName('muted')
+        self.detail.setMinimumHeight(36)
+        self.detail.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         self.duration = QLabel('联网时长 —')
         self.duration.setObjectName('muted')
-        card_layout.addWidget(self.status)
+        card_layout.addLayout(status_row)
         card_layout.addWidget(self.detail)
         card_layout.addSpacing(8)
         card_layout.addWidget(self.duration)
@@ -272,43 +507,112 @@ class Window(QWidget):
         if not preview and QSystemTrayIcon.isSystemTrayAvailable():
             self.tray.show()
         self.apply_theme()
+        QApplication.styleHints().colorSchemeChanged.connect(
+            self.apply_theme, Qt.ConnectionType.QueuedConnection)
+        self.theme_timer = QTimer(self)
+        self.theme_timer.timeout.connect(self.check_system_theme)
+        self.theme_timer.start(700)
         self.render()
+        layout.activate()
+        natural_height = self.scroll.widget().minimumSizeHint().height() + 2
+        self.resize(400, min(max(530, natural_height), screen.height() - 64))
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
         self.timer.start(1000)
         self.scan_count = 0
         if preview:
-            self.status.setText('已联网')
-            self.detail.setText('校园网络连接正常')
+            self.render(dict(profile=1, configured=[False, False], auto=True,
+                             metrics={'connected': True}, message='连接成功'))
             self.duration.setText('联网时长 00:26:00')
         else:
             QTimer.singleShot(250, lambda: self.action('check'))
 
+    def check_system_theme(self):
+        dark = system_dark_mode()
+        if dark is None:
+            dark = QApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
+        if dark != self.dark:
+            self.apply_theme()
+
     def apply_theme(self):
-        hover = QColor(self.accent).darker(110).name()
-        QApplication.instance().setStyleSheet('''
-            QWidget { font-family: "Microsoft YaHei UI", "Segoe UI"; font-size: 13px; color: #22324B; }
-            Window, QDialog { background: #F4F7FC; }
+        dark = system_dark_mode()
+        if dark is None:
+            dark = QApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
+        self.dark = dark
+        scheme = Qt.ColorScheme.Dark if dark else Qt.ColorScheme.Light
+        if QApplication.styleHints().colorScheme() != scheme:
+            QApplication.styleHints().setColorScheme(scheme)
+        accent = QColor(self.accent)
+        hue = max(0, accent.hsvHue())
+        saturation = min(0.60, accent.hsvSaturationF())
+        action = QColor.fromHsvF(hue / 360, accent.hsvSaturationF(), 0.54).name()
+        self.status_accent = QColor.fromHsvF(hue / 360, saturation * (0.54 if dark else 1), 1 if dark else 0.41).name()
+        colors = dict(
+            INK='#F2F6FF' if dark else '#202F46',
+            MUTED='#B8C8DE' if dark else '#485A73',
+            SURFACE='rgba(38, 51, 75, 143)' if dark else 'rgba(255, 255, 255, 143)',
+            GLASS='rgba(37, 52, 76, 146)' if dark else 'rgba(255, 255, 255, 130)',
+            EDGE='rgba(206, 225, 255, 51)' if dark else 'rgba(54, 82, 129, 44)',
+            POPUP='#24334A' if dark else '#F7FAFF',
+            DISABLED='#92A2B9' if dark else '#586B85',
+            SCROLL='#8296B2' if dark else '#879BB8',
+            ACTION=action,
+            STATUS=self.status_accent,
+        )
+        glass_hover = QColor.fromHsvF(hue / 360, saturation * 0.58, 0.64 if dark else 1.0)
+        glass_hover.setAlpha(150 if dark else 215)
+        glass_pressed = QColor.fromHsvF(hue / 360, saturation * 0.8, 0.54 if dark else 0.91)
+        glass_pressed.setAlpha(180 if dark else 225)
+        QApplication.instance().button_colors = {
+            'glass': (QColor(218, 232, 255, 36) if dark else QColor(255, 255, 255, 188),
+                      QColor(181, 205, 242, 21) if dark else QColor(228, 236, 248, 150),
+                      glass_hover, glass_pressed),
+            'primary': (QColor(action), QColor(action),
+                        QColor(action).lighter(116), QColor(action).darker(110)),
+        }
+        stylesheet = '''
+            QWidget { font-family: "Microsoft YaHei UI", "Segoe UI"; font-size: 13px; color: INK; }
+            Window, QDialog { background: transparent; }
+            QWidget#pageContent, QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }
             QLabel { background: transparent; }
             QLabel#heading { font-size: 25px; font-weight: 700; }
             QLabel#dialogHeading { font-size: 20px; font-weight: 600; }
-            QLabel#status { font-size: 26px; font-weight: 700; color: ACCENT; }
-            QLabel#muted { color: #64748B; font-size: 12px; }
-            QFrame#statusCard { background: #FFFFFF; border: 1px solid #E2E9F3; border-radius: 18px; }
-            QPushButton { background: #FFFFFF; border: 1px solid #DAE3F0; border-radius: 10px; padding: 7px 14px; }
-            QPushButton:hover { background: #EAF1FC; border-color: ACCENT; }
-            QPushButton:pressed { background: #DBE8FB; }
-            QPushButton:disabled { color: #94A3B8; background: #EEF2F7; }
-            QPushButton#primary { background: ACCENT; color: #FFFFFF; border: none; font-weight: 600; }
-            QPushButton#primary:hover { background: HOVER; }
-            QPushButton#primary:disabled { background: #95B3DB; }
-            QLineEdit, QComboBox { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 7px; padding: 8px; }
-            QPlainTextEdit { background: white; border: 1px solid #DAE3F0; border-radius: 8px; padding: 8px; }
+            QLabel#status { font-size: 24px; font-weight: 700; color: STATUS; }
+            QLabel#muted { color: MUTED; font-size: 12px; }
+            QFrame#statusCard {
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 SURFACE, stop:1 GLASS);
+                border: 1px solid EDGE; border-radius: 18px;
+            }
+            QPushButton { background: transparent; border: none; border-radius: 10px; padding: 7px 14px; }
+            QPushButton:disabled { color: DISABLED; }
+            QPushButton#primary { color: #FFFFFF; font-weight: 600; }
+            QPushButton#primary:disabled { color: DISABLED; }
+            QLineEdit, QComboBox, QPlainTextEdit { background: SURFACE; border: 1px solid EDGE; border-radius: 8px; padding: 8px; }
+            QComboBox QAbstractItemView { background: POPUP; selection-background-color: ACTION; selection-color: white; }
             QCheckBox { spacing: 10px; padding: 5px; }
-            QMenu { background: #FFFFFF; border: 1px solid #DAE3F0; padding: 5px; }
+            QMenu { background: POPUP; border: 1px solid EDGE; padding: 5px; }
             QMenu::item { padding: 8px 25px; }
-            QMenu::item:selected { background: #EAF1FC; }
-        '''.replace('ACCENT', self.accent).replace('HOVER', hover))
+            QMenu::item:selected { background: ACTION; color: white; }
+            QScrollBar:vertical { background: transparent; width: 8px; margin: 4px 1px; }
+            QScrollBar::handle:vertical { background: SCROLL; border-radius: 3px; min-height: 24px; }
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }
+            QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
+        '''
+        for token, value in colors.items():
+            stylesheet = stylesheet.replace(token, value)
+        QApplication.instance().setStyleSheet(stylesheet)
+        self.refresh_glass(dark)
+        for dialog in self.findChildren(GlassDialog):
+            dialog.refresh_glass(dark)
+        self.apply_status_color()
+        self.status.sync_height()
+
+    def apply_status_color(self):
+        self.status.setStyleSheet('color: %s;' % ('#F2F6FF' if self.dark else '#202F46'))
+        connected = getattr(self, 'online', False)
+        color = '#34C759' if connected else '#FF6058'
+        self.status_light.setStyleSheet('background: %s; border: none; border-radius: 6px;' % color)
+        self.status_light.setAccessibleName('已连接' if connected else '未连接')
 
     def render(self, value=None):
         snap = value if isinstance(value, dict) and 'profile' in value else campus.snapshot()
@@ -321,10 +625,12 @@ class Window(QWidget):
         self.footer.setText('自动连接已开启' if snap['auto'] else '自动连接已暂停')
         result = snap.get('result', {})
         message = snap.get('message') or result.get('message')
-        if message:
-            self.status.setText(message)
-            self.status.setStyleSheet('font-size: 22px; color: %s' % ('#16845B' if self.online else self.accent))
-        self.detail.setText('校园网络已连接' if self.online else '连接 zut-stu 后，点击连接或等待自动认证')
+        self.apply_status_color()
+        heading, description = status_presentation(message, self.online)
+        self.status.setText(heading)
+        self.status.setToolTip(message or heading)
+        self.status.sync_height()
+        self.detail.setText(description)
         self.tray.setToolTip('ZUT Campus · ' + self.status.text())
         self.tray.setIcon(network_icon('#16845B' if self.online else self.accent))
 
@@ -335,7 +641,7 @@ class Window(QWidget):
         for control in [self.connect_button, self.refresh_button, self.settings_button] + self.profiles:
             control.setEnabled(False)
         self.tray_connect.setEnabled(False)
-        self.status.setText('正在自动连接…' if automatic else '正在处理…')
+        self.detail.setText('正在自动连接…' if automatic else '正在处理…')
         job = Task(fn)
         self.job = job
         def finished(value=None, error=None):
@@ -397,13 +703,26 @@ class Window(QWidget):
         if color.isValid():
             self.accent = color.name()
             self.apply_theme()
-            if not self.preview:
-                temp = ROOT / 'appearance.json.new'
-                temp.write_text(json.dumps({'accent': self.accent}), encoding='utf-8')
-                os.replace(temp, ROOT / 'appearance.json')
+            self.save_appearance()
+
+    def set_follow_mouse(self, enabled):
+        self.follow_mouse = enabled
+        self.save_appearance()
+
+    def save_appearance(self):
+        if self.preview:
+            return
+        try:
+            ROOT.mkdir(parents=True, exist_ok=True)
+            temp = ROOT / 'appearance.json.new'
+            temp.write_text(json.dumps({'accent': self.accent, 'follow_mouse': self.follow_mouse}),
+                            encoding='utf-8')
+            os.replace(temp, ROOT / 'appearance.json')
+        except OSError:
+            QMessageBox.warning(self, '外观设置未保存', '请检查用户目录的写入权限。')
 
     def show_logs(self):
-        dialog = QDialog(self)
+        dialog = GlassDialog(self)
         dialog.setWindowTitle('运行日志')
         dialog.resize(620, 390)
         layout = QVBoxLayout(dialog)

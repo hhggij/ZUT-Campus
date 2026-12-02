@@ -9,11 +9,43 @@ import re
 import socket
 import sys
 
-VERSION = '2.0.0'
+VERSION = '2.0.5'
 REPOSITORY = 'https://github.com/hhggij/ZUT-Campus'
 ROOT = Path(os.environ.get('ZUT_DATA_DIR', Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'ZUTCampus'))
 ASSETS = Path(__file__).resolve().parent
 U32, U64, PTR = C.c_uint32, C.c_uint64, C.c_void_p
+
+
+def system_dark_mode():
+    """Read the Windows app theme directly, including changes while running."""
+    if sys.platform != 'win32':
+        return None
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize') as key:
+            return not bool(winreg.QueryValueEx(key, 'AppsUseLightTheme')[0])
+    except OSError:
+        return None
+
+
+def window_backdrop(handle, dark):
+    """Enable Desktop Acrylic and extend its composition into the client area."""
+    if sys.platform != 'win32' or sys.getwindowsversion().build < 22621:
+        return False
+    dwm = C.WinDLL('dwmapi')
+    dwm.DwmSetWindowAttribute.argtypes = [PTR, U32, PTR, U32]
+    dwm.DwmSetWindowAttribute.restype = C.c_long
+    dwm.DwmExtendFrameIntoClientArea.argtypes = [PTR, PTR]
+    dwm.DwmExtendFrameIntoClientArea.restype = C.c_long
+    hwnd = PTR(handle)
+    immersive_dark = C.c_int(dark)
+    dwm.DwmSetWindowAttribute(hwnd, 20, C.byref(immersive_dark), C.sizeof(immersive_dark))
+    material = C.c_int(3)  # DWMSBT_TRANSIENTWINDOW, Desktop Acrylic.
+    result = dwm.DwmSetWindowAttribute(hwnd, 38, C.byref(material), C.sizeof(material))
+    margins = (C.c_int * 4)(-1, -1, -1, -1)
+    extended = dwm.DwmExtendFrameIntoClientArea(hwnd, C.byref(margins))
+    return result == 0 and extended == 0
 
 
 class SocketAddress(C.Structure):
