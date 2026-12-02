@@ -66,7 +66,7 @@ class MetricsStore:
 
     def read(self):
         try:
-            value = json.loads(self.path.read_text())
+            value = json.loads(self.path.read_text(encoding='utf-8'))
             if not isinstance(value, dict):
                 return {}
             value.pop('traffic_bytes', None)  # Ignore the removed feature's legacy cache.
@@ -79,7 +79,7 @@ class MetricsStore:
         value.pop('traffic_bytes', None)
         self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
         tmp = self.path.with_suffix('.%d.tmp' % os.getpid())
-        with os.fdopen(os.open(str(tmp), os.O_CREAT | os.O_TRUNC | os.O_WRONLY, 0o600), 'w') as f:
+        with os.fdopen(os.open(str(tmp), os.O_CREAT | os.O_TRUNC | os.O_WRONLY, 0o600), 'w', encoding='utf-8') as f:
             json.dump(value, f, ensure_ascii=False)
         os.replace(tmp, self.path)
         return value

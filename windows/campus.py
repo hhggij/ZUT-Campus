@@ -38,7 +38,7 @@ def defaults():
 
 def preferences():
     try:
-        value = json.loads(PREFS.read_text())
+        value = json.loads(PREFS.read_text(encoding='utf-8'))
         return dict(defaults(), **value)
     except (OSError, ValueError):
         return defaults()
@@ -46,7 +46,7 @@ def preferences():
 def save_preferences(value):
     ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)
     tmp = PREFS.with_suffix('.%d.tmp' % os.getpid())
-    with os.fdopen(os.open(str(tmp), os.O_CREAT | os.O_TRUNC | os.O_WRONLY, 0o600), 'w') as f:
+    with os.fdopen(os.open(str(tmp), os.O_CREAT | os.O_TRUNC | os.O_WRONLY, 0o600), 'w', encoding='utf-8') as f:
         json.dump(value, f)
     os.replace(tmp, PREFS)
 
@@ -54,7 +54,7 @@ def result_snapshot(message, category='info', detail=''):
     ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)
     value = dict(message=message, category=category, detail=detail, time=time.time())
     tmp = ROOT / ('result.%d.tmp' % os.getpid())
-    with os.fdopen(os.open(str(tmp), os.O_CREAT | os.O_TRUNC | os.O_WRONLY, 0o600), 'w') as f:
+    with os.fdopen(os.open(str(tmp), os.O_CREAT | os.O_TRUNC | os.O_WRONLY, 0o600), 'w', encoding='utf-8') as f:
         json.dump(value, f, ensure_ascii=False)
     os.replace(tmp, ROOT / 'result.json')
     return value
@@ -64,7 +64,7 @@ def log(message):
     path = ROOT / 'windows-v2.log'
     if path.exists() and path.stat().st_size > 256000:
         os.replace(path, path.with_suffix('.old'))
-    with os.fdopen(os.open(str(path), os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600), 'a') as f:
+    with os.fdopen(os.open(str(path), os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600), 'a', encoding='utf-8') as f:
         f.write(time.strftime('%Y-%m-%d %H:%M:%S ') + message + '\n')
 
 def campus_ip(value):
@@ -434,7 +434,7 @@ def snapshot():
     p = preferences()
     result = {}
     try:
-        result = json.loads((ROOT / 'result.json').read_text())
+        result = json.loads((ROOT / 'result.json').read_text(encoding='utf-8'))
     except (OSError, ValueError):
         pass
     return dict(auto=p['enabled'] and not p['paused'], profile=p['profile'], configured=p['configured'], result=result,
