@@ -6,14 +6,16 @@
 
 | 平台 | 进度 | 版本 |
 | --- | --- | --- |
-| macOS（Apple Silicon） | 已实现 | 2.16 |
+| macOS（Apple Silicon） | 已实现 | 2.17 |
 | Windows | 计划开发 | 暂无正式发布 |
 
 ## 下载与安装
 
-进入 [Releases](https://github.com/hhggij/ZUT-Campus/releases)，下载 ZUT-Campus-Mac-2.16.dmg，打开后将 **ZUT Campus** 拖入“应用程序”。首次启动查看并同意使用须知，然后配置账号、密码和运营商。配置 2 可以暂时跳过。
+进入 [Releases](https://github.com/hhggij/ZUT-Campus/releases)，下载 ZUT-Campus-Mac-2.17.dmg，打开后将 **ZUT Campus** 拖入“应用程序”。首次启动查看并同意使用须知，然后配置账号、密码和运营商。配置 2 可以暂时跳过。
 
 当前版本面向 Apple Silicon Mac，最低部署目标为 macOS 13；新系统使用原生玻璃效果，旧系统使用磨砂外观。运行时需要 /usr/bin/python3，开发工具需提供 Python 3.9 或更高版本。安装包使用本地临时签名，尚未进行 Apple 开发者签名和公证；遇到系统拦截时，请先核验下载来源。
+
+升级时自动退出旧界面再启动新版；设置页显示版本号与 MIT 开源标注。
 
 ## 功能
 

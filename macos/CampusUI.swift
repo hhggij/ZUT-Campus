@@ -678,11 +678,16 @@ final class Dashboard: NSObject, NSWindowDelegate, NSMenuDelegate {
         notice.image = NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)
         let star = button("给作者一颗 ⭐️", "star", 20, 144, 280, in: background)
         star.toolTip = "打开 GitHub 项目主页，由你选择是否点 Star"
-        let improve = button("参与改进", "improve", 20, 102, 280, in: background)
+        let improve = button("加入改进", "improve", 20, 102, 280, in: background)
         improve.toolTip = "打开 GitHub Issues，反馈问题或提出建议"
+        let license = label("ZUT Campus 2.17 · MIT 开源", 11, .medium)
+        license.alignment = .center
+        license.textColor = .secondaryLabelColor
+        license.frame = NSRect(x: 22, y: 76, width: 276, height: 18)
+        background.addSubview(license)
         settingsStatus.stringValue = ""
         settingsStatus.textColor = .secondaryLabelColor
-        settingsStatus.frame = NSRect(x: 22, y: 52, width: 276, height: 30)
+        settingsStatus.frame = NSRect(x: 22, y: 44, width: 276, height: 30)
         background.addSubview(settingsStatus)
         let done = button("完成", "closeSettings", 216, 10, 84, in: background)
         done.keyEquivalent = "\u{1b}"
@@ -799,7 +804,7 @@ if !isPreview {
         if !store.hasAccepted(document) {
             if mode == "tray" { exit(0) }
             let viewer = UsageNoticeUI(document: document, store: store)
-            guard viewer.requestConsent(appVersion: "2.16") else { exit(0) }
+            guard viewer.requestConsent(appVersion: "2.17") else { exit(0) }
         }
     } catch {
         let alert = NSAlert()

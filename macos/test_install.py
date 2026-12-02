@@ -29,7 +29,7 @@ class InstallTests(unittest.TestCase):
             self.assertTrue((root/'CampusUI').exists())
             self.assertTrue(auth_agent.exists())
             self.assertTrue(ui_agent.exists())
-            self.assertEqual((root/'app-version').read_text(), '2.16')
+            self.assertEqual((root/'app-version').read_text(), '2.17')
 
     def test_resident_ui_starts_at_login_and_quit_is_not_restarted(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -64,6 +64,11 @@ class InstallTests(unittest.TestCase):
             launches = [call.args[0] for call in run.call_args_list if 'bootstrap' in call.args[0]]
             self.assertEqual(len(launches), 2)
             self.assertIn(str(ui_agent), launches[1])
+            commands = [call.args[0] for call in run.call_args_list]
+            stop = next(cmd for cmd in commands if cmd[0] == '/usr/bin/pkill')
+            import re
+            self.assertEqual(stop, ['/usr/bin/pkill', '-TERM', '-f', '^' + re.escape(str(root/'CampusUI')) + r'( |$)'])
+            self.assertLess(commands.index(stop), commands.index(launches[1]))
 
 
 if __name__ == '__main__':

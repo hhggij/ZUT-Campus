@@ -58,7 +58,7 @@ final class AppLauncher: NSObject, NSApplicationDelegate {
             let document = try UsageNoticeDocument.load(from: payload.directory.appendingPathComponent("notice.txt"))
             let consent = ConsentStore(root: userRoot)
             let notice = UsageNoticeUI(document: document, store: consent)
-            let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.16"
+            let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.17"
             guard notice.requestConsent(appVersion: version) else { launcherApp.terminate(nil); return }
             if needsSetup(payload) { setup(payload) } else { openRuntime() }
         } catch { fail(error.localizedDescription) }

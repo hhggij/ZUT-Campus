@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Install/update the user's existing LaunchAgent. No root/admin password required."""
 import datetime
+import fcntl
 import json
 import os
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
+import time
 
 HERE = Path(__file__).resolve().parent
 HOME = Path.home()
@@ -77,7 +80,7 @@ def install(create_desktop=True):
         with open(contents / 'Info.plist', 'wb') as f:
             plistlib.dump(dict(CFBundleName='ZUT Campus', CFBundleDisplayName='ZUT Campus',
                                CFBundleIdentifier='com.zut.campus.menu', CFBundleExecutable='Campus',
-                               CFBundlePackageType='APPL', CFBundleVersion='2.16',
+                               CFBundlePackageType='APPL', CFBundleVersion='2.17',
                                CFBundleIconFile='Campus.icns', LSUIElement=True), f)
         os.utime(app, None)
     # The resident UI is independent of the authentication watcher. A normal Quit
@@ -87,6 +90,24 @@ def install(create_desktop=True):
                     WorkingDirectory=str(ROOT),
                     StandardOutPath=str(ROOT / 'ui.out'), StandardErrorPath=str(ROOT / 'ui.err'))
     command(['/bin/launchctl', 'bootout', DOMAIN + '/' + UI_LABEL], check=False)
+    # A dashboard opened directly can outlive its LaunchAgent and retain ui.lock.
+    # Stop only this user's exact runtime path so it cannot keep showing old UI.
+    pattern = '^' + re.escape(str(ROOT / 'CampusUI')) + r'( |$)'
+    stopped = command(['/usr/bin/pkill', '-TERM', '-f', pattern], check=False)
+    if getattr(stopped, 'returncode', 0) not in (0, 1):
+        raise RuntimeError('旧版界面未能退出，请从菜单栏退出 ZUT Campus 后重新打开应用')
+    # Wait for the old process to release the singleton lock before bootstrap.
+    with (ROOT / 'ui.lock').open('a') as lock:
+        deadline = time.monotonic() + 5
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(lock, fcntl.LOCK_UN)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise RuntimeError('旧版界面尚未退出，请退出 ZUT Campus 后重新打开应用')
+                time.sleep(0.05)
     try:
         with open(UI_AGENT, 'wb') as f:
             plistlib.dump(ui_agent, f)
@@ -99,7 +120,7 @@ def install(create_desktop=True):
             command(['/bin/launchctl', 'bootstrap', DOMAIN, str(UI_AGENT)], check=False)
         raise
     version_file = ROOT / 'app-version'
-    version_file.write_text('2.16')
+    version_file.write_text('2.17')
     os.chmod(version_file, 0o600)
     print('已安装：3秒检查校园网，登录及唤醒后自动工作。')
     print('已保留原有账号和默认配置。' if not create_desktop else '桌面入口：ZUT Campus.app；已保留原有账号和默认配置。')

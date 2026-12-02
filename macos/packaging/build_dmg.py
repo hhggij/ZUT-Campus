@@ -12,13 +12,13 @@ from dmg_layout import write_layout, read_layout
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parent
 WORKSPACE = SOURCE.parent
-VERSION = '2.16'
+VERSION = '2.17'
 VOLUME = 'ZUT Campus ' + VERSION
 STAGE = WORKSPACE / 'dmg-build' / ('ZUT-Campus-Mac-' + VERSION)
 OUTPUT = WORKSPACE / ('ZUT-Campus-Mac-' + VERSION + '.dmg')
 FILES = ('campus.py', 'campus_metrics.py', 'notice_core.py', 'notice.txt', 'UsageNotice.swift', 'CampusUI.swift', 'Appearance.swift', 'CampusUI', 'install.py',
          'test_campus.py', 'test_metrics.py', 'test_install.py', 'AppearanceTests.swift', 'test_appearance.py',
-         'ConsentTests.swift', 'test_consent.py',
+         'ConsentTests.swift', 'test_consent.py', 'test_settings.py',
          '使用说明.txt', 'Campus.icns', 'Icon.png', 'build_icon.py')
 
 def command(args):
